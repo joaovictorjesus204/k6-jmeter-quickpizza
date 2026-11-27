@@ -137,7 +137,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       - name: Baixar o código
         uses: actions/checkout@v7
@@ -156,6 +156,18 @@ jobs:
         with:
           path: site
 
+      # O GitHub às vezes ainda não lista o pacote recém-enviado na hora de publicar
+      # ("No artifacts named github-pages were found"). Espera e tenta de novo uma vez.
       - name: Publicar no GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Aguardar antes da nova tentativa
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Publicar no GitHub Pages (nova tentativa)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
